@@ -10,20 +10,22 @@ const UA = 'ComicRace/0.1 (family hobby game)';
 const CACHE = new URL('../tools/.cache/', import.meta.url);
 const OUT = new URL('../data/', import.meta.url);
 
-const START = { name: 'Start', lat: 51.435653, lon: 5.413859 }; // a public street, the shared start of every route
+// Map coordinates are meters around this point (a shopping square, the middle of the start neighbourhoods)
+const ORIGIN = { lat: 51.443, lon: 5.4094 };
+// Every route starts somewhere else: a street or a bike path in a different neighbourhood
 const DESTINATIONS = [
-  { id: 'nettorama', name: 'Nettorama & Action', area: 'De Hurk', emoji: '🛒', lat: 51.4362, lon: 5.4299 },
-  { id: 'evoluon', name: 'Evoluon', area: 'Strijp', emoji: '🛸', lat: 51.4435108, lon: 5.4468599 },
-  { id: 'burgerking', name: 'Burger King', area: 'City Centre', emoji: '🍔', lat: 51.4407499, lon: 5.4779012 },
-  { id: 'kfc', name: 'KFC WoensXL', area: 'Woensel', emoji: '🍗', lat: 51.4696364, lon: 5.4746466 },
-  { id: 'psv', name: 'PSV Stadium', area: 'Strijp', emoji: '⚽', lat: 51.4417077, lon: 5.4674257 },
-  { id: 'ah', name: 'Albert Heijn', area: 'Strijp', emoji: '🧺', lat: 51.4429946, lon: 5.4093935 },
+  { id: 'nettorama', name: 'Nettorama & Action', area: 'De Hurk', emoji: '🛒', lat: 51.4362, lon: 5.4299, from: { name: 'Grasrijk', lat: 51.435027, lon: 5.416138 } }, // bike path
+  { id: 'evoluon', name: 'Evoluon', area: 'Strijp', emoji: '🛸', lat: 51.4435108, lon: 5.4468599, from: { name: 'Zandrijk', lat: 51.446129, lon: 5.406666 } }, // street
+  { id: 'burgerking', name: 'Burger King', area: 'City Centre', emoji: '🍔', lat: 51.4407499, lon: 5.4779012, from: { name: 'Meerrijk', lat: 51.438969, lon: 5.407037 } }, // bike path
+  { id: 'kfc', name: 'KFC WoensXL', area: 'Woensel', emoji: '🍗', lat: 51.4696364, lon: 5.4746466, from: { name: 'Bosrijk', lat: 51.445998, lon: 5.412366 } }, // road
+  { id: 'psv', name: 'PSV Stadium', area: 'Strijp', emoji: '⚽', lat: 51.4417077, lon: 5.4674257, from: { name: 'Sliffert', lat: 51.435176, lon: 5.422201 } }, // bike path
+  { id: 'ah', name: 'Albert Heijn', area: 'Strijp', emoji: '🧺', lat: 51.4429946, lon: 5.4093935, from: { name: 'Park Meerland', lat: 51.440203, lon: 5.400385 } }, // street
 ];
 const CORRIDOR_M = 160; // how much of the map to keep on each side of a route
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://lz4.overpass-api.de/api/interpreter', 'https://z.overpass-api.de/api/interpreter'];
 
 // ---------- projection ----------
-const LAT0 = START.lat, LON0 = START.lon;
+const LAT0 = ORIGIN.lat, LON0 = ORIGIN.lon;
 const KX = 111320 * Math.cos((LAT0 * Math.PI) / 180), KY = 110574;
 const proj = (lat, lon) => [(lon - LON0) * KX, (LAT0 - lat) * KY];
 
@@ -133,12 +135,12 @@ const elements = new Map();
 const routes = [];
 
 for (const d of DESTINATIONS) {
-  console.log(`Route: ${START.name} -> ${d.name}`);
-  const from = `${START.lat.toFixed(4)}_${START.lon.toFixed(4)}`; // caches belong to one start point
-  const r = await cached(`route-${d.id}-${from}.json`, () => bikeRoute(START, d));
+  console.log(`Route: ${d.from.name} -> ${d.name}`);
+  const from = `${d.from.lat.toFixed(4)}_${d.from.lon.toFixed(4)}`; // caches belong to one start point
+  const r = await cached(`route-${d.id}-${from}.json`, () => bikeRoute(d.from, d));
   const coords = r.geometry.coordinates;
   const path = simplify(coords.map(([lon, lat]) => proj(lat, lon)), 1.0);
-  routes.push({ id: d.id, name: d.name, area: d.area, emoji: d.emoji, length: Math.round(r.distance), path: dm(path) });
+  routes.push({ id: d.id, name: d.name, area: d.area, emoji: d.emoji, from: d.from.name, length: Math.round(r.distance), path: dm(path) });
 
   const line = resampleLatLon(coords, 40).map(([lon, lat]) => `${lat.toFixed(6)},${lon.toFixed(6)}`).join(',');
   const A = `around:${CORRIDOR_M},${line}`;
@@ -188,5 +190,5 @@ for (const e of elements.values()) {
 await mkdir(OUT, { recursive: true });
 const map = { origin: { lat: LAT0, lon: LON0 }, attribution: '© OpenStreetMap contributors (ODbL)', roads, areas, buildings, waterways, rails, trees };
 await writeFile(new URL('map.json', OUT), JSON.stringify(map));
-await writeFile(new URL('routes.json', OUT), JSON.stringify({ start: START.name, routes }));
+await writeFile(new URL('routes.json', OUT), JSON.stringify({ routes }));
 console.log(`\nWrote data/map.json: ${roads.length} roads, ${buildings.length} buildings, ${areas.length} areas, ${waterways.length} waterways, ${rails.length} rails, ${trees.length / 2} trees`);

@@ -162,7 +162,7 @@ export function createUI(family, assetUrl) {
 
   return {
     ready() { status.hidden = true; },
-    // routes: [{ id, emoji, name, km (the whole trip), stages, best (high score, 0 if none) }]
+    // routes: [{ id, emoji, name, from (start neighbourhood), km (the whole trip), stages, best (high score, 0 if none) }]
     showStart(routes, onRace) {
       start.hidden = false; race.hidden = arrow.hidden = finish.hidden = score.hidden = warn.hidden = true;
       hint.textContent = '';
@@ -170,7 +170,7 @@ export function createUI(family, assetUrl) {
       list.replaceChildren(...routes.map((r) => {
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'btn';
-        b.innerHTML = `${r.emoji} ${r.name}<small>${r.km} km · ${r.stages > 1 ? `${r.stages} stages` : '1 stage'}${r.best ? ` · 🏆 ${r.best.toLocaleString('en')}` : ''}</small>`;
+        b.innerHTML = `${r.emoji} ${r.name}<small>from ${r.from} · ${r.km} km · ${r.stages > 1 ? `${r.stages} stages` : '1 stage'}${r.best ? ` · 🏆 ${r.best.toLocaleString('en')}` : ''}</small>`;
         b.onclick = () => { start.hidden = true; onRace(chosen, r.id); };
         return b;
       }));

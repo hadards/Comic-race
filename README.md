@@ -13,14 +13,14 @@ Phones on the same Wi-Fi can open `http://<this computer's IP>:8080`.
 **Keyboard:** ↑/W pedal · ←/→ lanes · Space jump · F throw · ↓/S brake · Esc menu
 **Phone:** hold to pedal, swipe ←/→ to switch lanes, tap JUMP to jump and 🎾 to throw (both buttons bottom left).
 
-Pick a family member and race two computer riders to one of six real places: Nettorama & Action, the Evoluon, Burger King, KFC WoensXL, the PSV Stadium and Albert Heijn. Every route leaves from the same public start. The whole real route is ridden in stages of up to 3 minutes. The bike follows the street; you pedal, switch lanes, dodge or jump cones, bins and puddles, jump the roadworks barriers, and grab ⚡ boosts.
+Pick a family member and race two computer riders to one of six real places: Nettorama & Action, the Evoluon, Burger King, KFC WoensXL, the PSV Stadium and Albert Heijn. Every route starts somewhere else: a street or a bike path in a different neighbourhood (Grasrijk, Zandrijk, Meerrijk, Bosrijk, Sliffert, Park Meerland). The whole real route is ridden in stages of up to 3 minutes. The bike follows the street; you pedal, switch lanes, dodge or jump cones, bins and puddles, jump the roadworks barriers, and grab ⚡ boosts.
 
 Points: ⭐ stars (high ones only in a jump), jumps, passing riders, and bonking them with 🎾 tennis balls (they throw back). ⚡ and 🎾 are first come, first served: the rivals grab them too, and they bump into cones, so races stay close. Every trick grows a combo (up to ×5) that a crash resets; the finish adds a place and time bonus. Each trip keeps its high score, and ends with a podium ceremony (gold, silver, bronze, confetti) in front of a comic drawing of the destination.
 
 Autumn: tree-lined routes with leaves falling from the trees and lying underneath, duck families on little ponds, neighbours walking their dogs on the pavements (the dogs bark as you pass), benches and bushes.
 
 ## Routes
-Add or change destinations in `DESTINATIONS` (and the shared `START`) in `tools/build-map.mjs`, then run `npm run build-map`.
+Add or change destinations and their starts (`from`) in `DESTINATIONS` in `tools/build-map.mjs`, then run `npm run build-map`.
 That script downloads bike routes (routing.openstreetmap.de) and the streets around them (Overpass API), and caches the downloads in `tools/.cache/`.
 
 ## Code map

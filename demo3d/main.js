@@ -12,7 +12,7 @@ import * as T from './textures.js';
 import { buildBuildings } from './buildings.js';
 import { createUI, fmtTime } from './ui.js';
 
-const RADIUS = 380;          // meters of town built around the start (plus a corridor along the race route)
+const RADIUS = 170;          // meters of town built around the start (plus a corridor along the race route)
 const INK_HEX = 0x2b2118;
 const COMIC_SCALE = 1.25;    // characters a bit bigger than life so they read well
 const RIDE_SPEED = 12;
@@ -39,7 +39,7 @@ const [rawMap, routes, LANDMARKS] = await Promise.all([
 ]);
 const LANDMARK_W = { nettorama: 50, evoluon: 44, burgerking: 24, kfc: 46, psv: 56, ah: 36 }; // meters wide in the world
 const map = new MapData(rawMap);
-const ROUTES = routes.routes; // every route leaves from the same start
+const ROUTES = routes.routes; // each route has its own start (r.from) in a different neighbourhood
 const LIMIT_SPEED = 7.5;       // m/s: the time limit allows this average speed, a bit under full pedalling
 const RACE_MAX = 1350;         // meters; longer trips are ridden in stages, so every stage fits in 3 minutes
 // Stages per trip (a little slack, so a trip just over one stage length stays one stage)
@@ -160,7 +160,7 @@ function buildWorld(def, stage = 0) {
   const last = stage === n - 1;
   raceStart = route.pointAt(0);
   world = new Set();
-  mark(0, 0, RADIUS);
+  mark(raceStart.x, raceStart.y, RADIUS);
   for (let d = 0; d <= route.total; d += 25) { const p = route.pointAt(d); mark(p.x, p.y, 150); }
 
   // The destination itself: a comic drawing of the real building, standing just past the finish line,
@@ -780,7 +780,7 @@ function setup(id, mode) {
 function showMenu() {
   state = 'menu';
   setup(player.id, 'menu');
-  ui.showStart(ROUTES.map((r) => ({ id: r.id, emoji: r.emoji, name: r.name, km: (r.length / 1000).toFixed(1), stages: stageCount(r.length), best: bestScore(r.id) })),
+  ui.showStart(ROUTES.map((r) => ({ id: r.id, emoji: r.emoji, name: r.name, from: r.from, km: (r.length / 1000).toFixed(1), stages: stageCount(r.length), best: bestScore(r.id) })),
     startTrip);
 }
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -795,7 +795,7 @@ async function startStage() {
   const { def, stage, stages } = trip;
   if (def.id + ':' + stage !== worldKey) { // build the streets along this stage first
     state = 'loading';
-    ui.loading(stages > 1 ? `Building stage ${stage + 1} of ${stages} to ${def.name}…` : `Building the way to ${def.name}…`);
+    ui.loading(stages > 1 ? `Building stage ${stage + 1} of ${stages}, ${def.from} to ${def.name}…` : `Building the way from ${def.from} to ${def.name}…`);
     await nextFrame();
     buildWorld(def, stage);
     updateGround(raceStart.x, raceStart.y, true);

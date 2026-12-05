@@ -29,7 +29,7 @@ export class MenuScene extends Phaser.Scene {
       fontFamily: FONT_TITLE, fontSize: `${Math.round(Math.min(W * 0.1, 64 * u))}px`, color: '#ffd23f', stroke: INK, strokeThickness: 8 * u,
     }).setOrigin(0.5).setAngle(-3).setShadow(4 * u, 4 * u, '#2b2118', 0, true, true);
 
-    this.add.text(W / 2, H * 0.04 + 112 * u, '🚩 All routes leave from the same start', {
+    this.add.text(W / 2, H * 0.04 + 112 * u, '🚩 Every route starts in a different neighbourhood', {
       fontFamily: FONT_TEXT, fontSize: `${Math.round(20 * u)}px`, color: INK,
     }).setOrigin(0.5);
 
