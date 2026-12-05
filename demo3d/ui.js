@@ -2,7 +2,7 @@
 const CSS = `
 :root { --paper: #f3ead7; --ink: #2b2118; --sun: #ffd23f; --brick: #d8644f; --sky: #5fb3e8; }
 .ui { position: fixed; font-family: "Chewy", sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; }
-.ui [hidden] { display: none !important; }
+.ui[hidden], .ui [hidden] { display: none !important; }
 .title { font-family: "Bangers", sans-serif; color: var(--sun); -webkit-text-stroke: 2px var(--ink); text-shadow: 4px 4px 0 var(--ink); letter-spacing: 2px; margin: 0; }
 .btn { font-family: "Bangers", sans-serif; font-size: 26px; letter-spacing: 1px; color: #fff; background: var(--brick); border: 4px solid var(--ink);
   border-radius: 14px; box-shadow: 4px 4px 0 var(--ink); padding: 10px 22px; cursor: pointer; -webkit-text-stroke: 1px var(--ink); }
