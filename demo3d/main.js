@@ -780,7 +780,7 @@ function setup(id, mode) {
 function showMenu() {
   state = 'menu';
   setup(player.id, 'menu');
-  ui.showStart(ROUTES.map((r) => ({ id: r.id, emoji: r.emoji, name: r.name, from: r.from, km: (r.length / 1000).toFixed(1), stages: stageCount(r.length), best: bestScore(r.id) })),
+  ui.showStart(ROUTES.map((r) => ({ id: r.id, emoji: r.emoji, name: r.name, km: (r.length / 1000).toFixed(1), stages: stageCount(r.length), best: bestScore(r.id) })),
     startTrip);
 }
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -795,7 +795,7 @@ async function startStage() {
   const { def, stage, stages } = trip;
   if (def.id + ':' + stage !== worldKey) { // build the streets along this stage first
     state = 'loading';
-    ui.loading(stages > 1 ? `Building stage ${stage + 1} of ${stages}, ${def.from} to ${def.name}…` : `Building the way from ${def.from} to ${def.name}…`);
+    ui.loading(stages > 1 ? `Building stage ${stage + 1} of ${stages} to ${def.name}…` : `Building the way to ${def.name}…`);
     await nextFrame();
     buildWorld(def, stage);
     updateGround(raceStart.x, raceStart.y, true);
