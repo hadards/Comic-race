@@ -40,7 +40,7 @@ const [rawMap, routes, LANDMARKS] = await Promise.all([
 const LANDMARK_W = { nettorama: 50, evoluon: 44, burgerking: 24, kfc: 46, psv: 56, ah: 36 }; // meters wide in the world
 const map = new MapData(rawMap);
 const ROUTES = routes.routes; // each route has its own start (r.from) in a different neighbourhood
-const LIMIT_SPEED = 7.5;       // m/s: the time limit allows this average speed, a bit under full pedalling
+const LIMIT_SPEED = 7.0;       // m/s: the time limit allows this average speed, well under full pedalling
 const RACE_MAX = 1350;         // meters; longer trips are ridden in stages, so every stage fits in 3 minutes
 // Stages per trip (a little slack, so a trip just over one stage length stays one stage)
 const stageCount = (meters) => Math.max(1, Math.ceil((meters - 300) / RACE_MAX));
@@ -130,7 +130,23 @@ const solid = (x, y) => { const b = map.buildingAt(x, y); return !!b && !crossed
 const finishAngle = () => { const a = route.pointAt(Math.max(0, route.total - 25)), b = route.pointAt(route.total); return Math.atan2(b.y - a.y, b.x - a.x); };
 let route = null, startSpot = null, raceStart = null, checkpoints = [], obstacles = [], stars = [], ducks = [];
 // A spot on the race road: `off` meters to the right of the route line
-const lanePos = (d, off) => { const pt = route.pointAt(d), n = pt.angle + Math.PI / 2; return { x: pt.x + Math.cos(n) * off, y: pt.y + Math.sin(n) * off, angle: pt.angle }; };
+// The road's direction averaged over a few meters, so the left and right lanes follow a turn smoothly
+// instead of jumping (the inside lane used to jump backwards at a sharp corner)
+const laneAngle = (d) => { const a = route.pointAt(Math.max(0, d - 4)), b = route.pointAt(Math.min(route.total, d + 4)); return Math.atan2(b.y - a.y, b.x - a.x); };
+const lanePos = (d, off) => { const pt = route.pointAt(d), angle = laneAngle(d), n = angle + Math.PI / 2; return { x: pt.x + Math.cos(n) * off, y: pt.y + Math.sin(n) * off, angle }; };
+// Round off sharp corners (up to a 6 m radius, never more than a bit under half of either side)
+function roundCorners(p, R = 6) {
+  const out = [p[0], p[1]];
+  for (let i = 2; i < p.length - 2; i += 2) {
+    const ax = p[i - 2], ay = p[i - 1], bx = p[i], by = p[i + 1], cx = p[i + 2], cy = p[i + 3];
+    const l1 = Math.hypot(bx - ax, by - ay), l2 = Math.hypot(cx - bx, cy - by), r = Math.min(R, l1 * 0.45, l2 * 0.45);
+    if (r < 0.5) { out.push(bx, by); continue; }
+    const sx = bx + ((ax - bx) / l1) * r, sy = by + ((ay - by) / l1) * r, ex = bx + ((cx - bx) / l2) * r, ey = by + ((cy - by) / l2) * r;
+    for (let k = 0; k <= 6; k++) { const t = k / 6, u = 1 - t; out.push(u * u * sx + 2 * u * t * bx + t * t * ex, u * u * sy + 2 * u * t * by + t * t * ey); }
+  }
+  out.push(p[p.length - 2], p[p.length - 1]);
+  return out;
+}
 const inWorld = (x, y) => world.has(Math.floor(x / CELL) + ',' + Math.floor(y / CELL));
 function mark(x, y, r) {
   for (let gx = Math.floor((x - r) / CELL); gx <= Math.floor((x + r) / CELL); gx++)
@@ -156,7 +172,7 @@ function buildWorld(def, stage = 0) {
   worldGroup = new THREE.Group();
   scene.add(worldGroup);
   worldKey = def.id + ':' + stage;
-  const full = new RouteTracker(trimToEntrance(map, decode(def.path)));
+  const full = new RouteTracker(roundCorners(trimToEntrance(map, decode(def.path))));
   startSpot = full.pointAt(0);
   const n = stageCount(def.length), len = full.total / n;
   route = n > 1 ? new RouteTracker(full.between(stage * len, (stage + 1) * len)) : full;
@@ -346,7 +362,7 @@ function buildWorld(def, stage = 0) {
     stars.push({ d, lane, high, h: high ? 1.75 : 0.35, obj: place(starMat, x, y, 0.75, 0.75) });
   };
   let lastBarrier = 0, prev = 30;
-  for (let d = 70; d < route.total - 50; d += 30 + rand() * 25) {
+  for (let d = 70; d < route.total - 50; d += 36 + rand() * 28) {
     const lane = Math.floor(rand() * 3) - 1, r = rand();
     if (d > 150 && d - lastBarrier > 320 && rand() < 0.3) { // a barrier, with a star above it for a good jump
       putOn(d, 0, 'barrier'); putStar(d, lane, true);
@@ -763,8 +779,8 @@ function setup(id, mode) {
       const lane = i ? 1 : -1;
       Object.assign(p, { riding: true, racing: true, heading: h, x: at.x + Math.cos(side) * lane * LANE, y: at.y + Math.sin(side) * lane * LANE });
       Object.assign(p, { boost: 0, balls: 2 }); // same start as you: they need pickups too
-      racers.push({ p, d: 0, prevD: 0, lane, off: lane * LANE, base: i ? 11.9 : 11.5, phase: i * 2.1, lastGap: 0, done: false,
-        seen: new Set(), nextThrow: 9 + i * 4 + Math.random() * 4 }); // seconds into the race before their first throw
+      racers.push({ p, d: 0, prevD: 0, lane, off: lane * LANE, base: i ? 11.5 : 11.1, phase: i * 2.1, lastGap: 0, done: false,
+        seen: new Set(), nextThrow: 12 + i * 5 + Math.random() * 4 }); // seconds into the race before their first throw
     });
     const fin = route.pointAt(route.total), fa = finishAngle(), fs = fa + Math.PI / 2;
     order.slice(2).forEach((p, i) => {
@@ -941,10 +957,9 @@ function rideLanes(p, dt, go, brake) {
   if (ahead) { p.speed = Math.min(p.speed, ahead.p.speed); p.d = Math.min(p.d, ahead.d - 1.6); }
   p.d = Math.min(route.total, p.d + p.speed * dt);
   p.off += (p.lane * LANE - p.off) * damp(9, dt);
-  const pt = route.pointAt(p.d);
-  turnToward(p, pt.angle, 6, dt);
-  p.x = pt.x + Math.cos(pt.angle + Math.PI / 2) * p.off;
-  p.y = pt.y + Math.sin(pt.angle + Math.PI / 2) * p.off;
+  const pos = lanePos(p.d, p.off);
+  turnToward(p, pos.angle, 6, dt);
+  p.x = pos.x; p.y = pos.y;
   p.walked += p.speed * dt;
 }
 
@@ -964,15 +979,15 @@ function takePickup(p, o, now) {
 function hitObstacles(now) {
   const p = player;
   for (const o of obstacles) {
-    if (o.hit || !passed(p, o.d, 0.6) || (o.kind !== 'barrier' && Math.abs(o.lane * LANE - p.off) > 1.0)) continue;
+    if (o.hit || !passed(p, o.d, 0.6) || (o.kind !== 'barrier' && Math.abs(o.lane * LANE - p.off) > 0.9)) continue;
     o.hit = true;
     if (PICKUP[o.kind]) takePickup(p, o, now);
     else if (p.air > 0.35) { // sailed over it
       addPoints(o.kind === 'barrier' ? PTS.barrier : PTS.jump, o.kind === 'barrier' ? 'BIG JUMP!' : 'Nice jump!');
       p.bubbleUntil = now + 800; p.bubbleMap = say.hup;
-    } else if (o.kind === 'barrier') crash(p, 0.15, 0.7, hitLine.barrier, now); // `hit` only means you're past it; it stays standing
+    } else if (o.kind === 'barrier') crash(p, 0.25, 0.5, hitLine.barrier, now); // `hit` only means you're past it; it stays standing
     else {
-      crash(p, o.kind === 'puddle' ? 0.55 : 0.3, o.kind === 'puddle' ? 0 : 0.4, hitLine[o.kind], now);
+      crash(p, o.kind === 'puddle' ? 0.65 : 0.4, o.kind === 'puddle' ? 0 : 0.3, hitLine[o.kind], now);
       if (o.kind !== 'puddle') knockOver(o);
     }
   }
@@ -998,7 +1013,7 @@ function updateBalls(dt, now) {
     const cone = !victim && obstacles.find((o) => !o.hit && (o.kind === 'cone' || o.kind === 'bin') && o.lane * LANE === b.off && o.d > lo && o.d <= hi);
     if (victim) {
       const p = victim.p;
-      crash(p, 0.35, 0.9, say.bonk, now);
+      if (victim.r === player) crash(p, 0.5, 0.6, say.bonk, now); else crash(p, 0.35, 0.9, say.bonk, now); // a ball hurts you a little less
       if (victim.r !== player) { // a bonked rider wobbles out of the way, so the thrower isn't stuck behind them
         const free = [victim.r.lane - 1, victim.r.lane + 1].find((l) => l >= -1 && l <= 1 && !blocked(victim.r.d + 3, l));
         if (free !== undefined) victim.r.lane = free;
@@ -1094,7 +1109,7 @@ function driveRacers(dt, now) {
         const gap = r.d - playerAlong;
         p.boost = Math.max(0, p.boost - dt);
         // Rubber band: the further behind you they are, the harder they push (and they ease off when far ahead)
-        const band = 1 + Math.max(-0.1, Math.min(0.2, -gap / 150));
+        const band = 1 + Math.max(-0.1, Math.min(0.15, -gap / 150));
         const target = p.stun > 0 ? 0 : r.base * band * (p.boost > 0 ? 1.35 : 1) * (0.97 + 0.04 * Math.sin(elapsed * 0.6 + r.phase));
         p.speed += (target - p.speed) * damp(p.stun > 0 ? 3 : 1.2, dt);
         if (state === 'race' && elapsed > 4) {
@@ -1112,7 +1127,7 @@ function driveRacers(dt, now) {
         if (ready && inRange && Math.abs(player.off - r.off) < 0.8) {
           p.balls--;
           throwBall(p, r, lead > 0 ? 15 : 14, lead < 0);
-          r.nextThrow = elapsed + 7 + Math.random() * 5;
+          r.nextThrow = elapsed + 10 + Math.random() * 6;
         }
         // They go for a ⚡ or 🎾 in the next lane too, so grab it before they do
         const want = obstacles.find((o) => PICKUP[o.kind] && !o.hit && !r.seen.has(o) && o.d - r.d > 3 && o.d - r.d < 15 && Math.abs(o.lane - r.lane) === 1);
@@ -1139,10 +1154,9 @@ function driveRacers(dt, now) {
       }
     }
     r.off += (r.lane * LANE - r.off) * damp(5, dt);
-    const pt = route.pointAt(Math.min(r.d, route.total));
-    p.x = pt.x + Math.cos(pt.angle + Math.PI / 2) * r.off;
-    p.y = pt.y + Math.sin(pt.angle + Math.PI / 2) * r.off;
-    turnToward(p, pt.angle, 5, dt);
+    const pos = lanePos(Math.min(r.d, route.total), r.off);
+    p.x = pos.x; p.y = pos.y;
+    turnToward(p, pos.angle, 5, dt);
     p.walked += p.speed * dt;
   }
 }
