@@ -123,6 +123,9 @@ let walkers = [];    // neighbours walking their dogs
 let podium = null, podiumSpots = [], podiumCam = null, podiumLook = null; // the prize-giving at the finish
 let walkerViews = null; // their drawings (the very first world is built before they load)
 const routeDist = (x, y) => route.search(x, y, 0, route.n - 2).dist;
+// Buildings the race road runs through (passages under flats, a shopping centre arcade): left out, so you ride through open space
+let crossed = new Set();
+const solid = (x, y) => { const b = map.buildingAt(x, y); return !!b && !crossed.has(b); };
 // The direction you arrive from, over the last 25 m (the very last bit of a route can be a sharp turn into a square)
 const finishAngle = () => { const a = route.pointAt(Math.max(0, route.total - 25)), b = route.pointAt(route.total); return Math.atan2(b.y - a.y, b.x - a.x); };
 let route = null, startSpot = null, raceStart = null, checkpoints = [], obstacles = [], stars = [], ducks = [];
@@ -223,8 +226,13 @@ function buildWorld(def, stage = 0) {
   }
   const keep = (x, y) => inWorld(x, y) && !inLandmark(x, y) && !inPond(x, y);
 
+  crossed = new Set();
+  for (let d = 0; d <= route.total; d += 1) for (const off of [-3, -1.8, 0, 1.8, 3]) {
+    const { x, y } = lanePos(d, off), b = map.buildingAt(x, y);
+    if (b) crossed.add(b);
+  }
   // Buildings with thick ink edges
-  const town = buildBuildings(map, keep, toonRamp);
+  const town = buildBuildings(map, keep, toonRamp, crossed);
   worldGroup.add(town.group, new LineSegments2(new LineSegmentsGeometry().setPositions(town.edges), inkMat));
 
   // Street life: trees, lamps, tulips, parked bikes and bins
@@ -280,7 +288,7 @@ function buildWorld(def, stage = 0) {
   alongRoads(['minor', 'major'], 32, 1.1, (x, y) => tallProps.push(place(lampMat, x, y, 1.2, 4.8)));
   alongRoads(['cycleway'], 55, 1.6, (x, y) => place(tulipMat, x, y, 1.8, 1.05));
   for (const b of map.buildings) {
-    if (!keep((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2) || b.i % 3) continue;
+    if (!keep((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2) || b.i % 3 || crossed.has(b)) continue;
     const p = b.p;
     let best = null;
     for (let i = 0; i < p.length - 2; i += 2) {
@@ -404,7 +412,7 @@ function buildWorld(def, stage = 0) {
   worldGroup.add(podium);
   podiumSpots = steps.map(([x, h]) => ({ x: px + rx * x, y: py + ry * x, h }));
   let back = 9; // the camera stands back from the podium, closer if a house is in the way
-  while (back > 4 && map.buildingAt(px - fx * back, py - fy * back)) back -= 0.5;
+  while (back > 4 && solid(px - fx * back, py - fy * back)) back -= 0.5;
   podiumCam = { x: px - fx * back, y: py - fy * back };
   podiumLook = { x: px, y: py };
   arch.position.set(fin.x, 0, fin.y);
@@ -1021,10 +1029,10 @@ function updateBalls(dt, now) {
 }
 
 function move(p, dt) {
-  const step = p.speed * dt, inside = map.buildingAt(p.x, p.y);
+  const step = p.speed * dt, inside = solid(p.x, p.y);
   const tryDir = (a, f) => {
     const nx = p.x + Math.cos(a) * step * f, ny = p.y + Math.sin(a) * step * f;
-    if ((inside || !map.buildingAt(nx, ny)) && inWorld(nx, ny)) { p.x = nx; p.y = ny; return true; }
+    if ((inside || !solid(nx, ny)) && inWorld(nx, ny)) { p.x = nx; p.y = ny; return true; }
     return false;
   };
   // Straight ahead, else glance off the wall at a growing angle, else stop
@@ -1157,7 +1165,7 @@ function updateCamera(dt, now) {
     const dist = 12.5, height = 9; // close enough to see faces
     let d = dist, hgt = height;
     for (let t = 1.5; t <= dist + 1; t += 0.75) {
-      if (map.buildingAt(player.x - Math.cos(camYaw) * t, player.y - Math.sin(camYaw) * t)) {
+      if (solid(player.x - Math.cos(camYaw) * t, player.y - Math.sin(camYaw) * t)) {
         d = Math.max(2.5, t - 1.5);
         hgt = height + (dist - d) * 0.9;
         break;

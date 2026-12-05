@@ -57,8 +57,8 @@ function orientedBox(pts) {
   return { at, u0, u1, v0, v1, area: best.area };
 }
 
-// inWorld(x, y) says whether a spot is inside the part of town being built
-export function buildBuildings(map, inWorld, toonRamp) {
+// inWorld(x, y) says whether a spot is inside the part of town being built; skip holds buildings to leave out
+export function buildBuildings(map, inWorld, toonRamp, skip = new Set()) {
   const group = new THREE.Group();
   const edges = [];
   const walls = BUILDING_FILLS.map(() => ({ ground: new Batch(), upper: new Batch(), gable: new Batch() }));
@@ -68,7 +68,7 @@ export function buildBuildings(map, inWorld, toonRamp) {
   let count = 0;
 
   for (const b of map.buildings) {
-    if (!inWorld((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2)) continue;
+    if (skip.has(b) || !inWorld((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2)) continue;
     const p = b.p;
     const pts = [];
     for (let i = 0; i < p.length; i += 2) pts.push([p[i], p[i + 1]]);
