@@ -1,0 +1,5 @@
+node_modules/
+tools/.cache/
+__pycache__/
+*.log
+.env

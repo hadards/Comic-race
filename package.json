@@ -1,0 +1,9 @@
+{
+  "name": "comic-race",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "build-map": "node tools/build-map.mjs"
+  }
+}
