@@ -96,6 +96,19 @@ const LEAF_COLORS = [null, '#d9822b', '#c9442a', '#e0b12e', '#b8652a'];
 const leafTex = LEAF_COLORS.map((c) => c && T.leafSprite(c));
 const carpetMats = leafTex.map((t) => t && Object.assign(new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide }), { shared: true }));
 const benchMat = spriteMat(T.benchSprite());
+const pumpkinMat = spriteMat(T.pumpkinSprite()), bikeSignMat = spriteMat(T.bikeSignSprite()), mailboxMat = spriteMat(T.mailboxSprite());
+const catMats = ['#3a332c', '#e8913a', '#f3ead7', '#8a8f96'].map((c) => spriteMat(T.catSprite(c)));
+const pigeonMats = [0, 1, 2].map((k) => spriteMat(T.pigeonSprite(k)));
+const leafPileMat = spriteMat(T.leafPileSprite());
+// Parked cars: little toon boxes with ink edges (geometry and materials shared by all of them)
+const shared = (o) => Object.assign(o, { shared: true });
+const carMats = ['#e8453c', '#2f6fd6', '#f3ead7', '#3d8a3a', '#ffd23f', '#7a7f85', '#2b2118'].map((color) => shared(toon({ color })));
+const carGlass = shared(toon({ color: '#a9d8ef' })), carTyre = shared(new THREE.MeshBasicMaterial({ color: '#2b2118' }));
+const carGeo = Object.fromEntries(Object.entries({
+  body: [4, 0.75, 1.75], bodyHull: [4.14, 0.89, 1.89], cab: [2.1, 0.58, 1.55], cabHull: [2.24, 0.72, 1.69], roof: [2.2, 0.08, 1.6],
+}).map(([k, v]) => [k, new THREE.BoxGeometry(...v)]));
+carGeo.wheel = new THREE.CylinderGeometry(0.34, 0.34, 0.26, 14).rotateX(Math.PI / 2);
+for (const g of Object.values(carGeo)) g.userData.shared = true;
 const bushMats = [['#4f8a3a', '#79b25a'], ['#c9682a', '#e89a4a'], ['#a8401f', '#d9682a'], ['#5f9a3f', '#9cc25f']].map(([a, b]) => spriteMat(T.bushSprite(a, b)));
 const woofMat = Object.assign(new THREE.SpriteMaterial({ map: T.bubble('Woof!'), depthTest: false }), { shared: true });
 const pondMat = Object.assign(new THREE.MeshBasicMaterial({ map: T.pondTexture(), transparent: true, depthWrite: false }), { shared: true });
@@ -120,6 +133,7 @@ let world = new Set(), worldGroup = null, worldKey = null;
 let tallProps = []; // trees and lamps, hidden when they stand between the camera and you
 let leafTrees = [];  // autumn trees: where falling leaves come from
 let walkers = [];    // neighbours walking their dogs
+let pigeons = [], leafPiles = []; // on the race road: pigeons that fly up as you come, heaps of leaves to ride through
 let podium = null, podiumSpots = [], podiumCam = null, podiumLook = null; // the prize-giving at the finish
 let walkerViews = null; // their drawings (the very first world is built before they load)
 const routeDist = (x, y) => route.search(x, y, 0, route.n - 2).dist;
@@ -157,7 +171,7 @@ function mark(x, y, r) {
 function disposeWorld() {
   if (worldGroup) {
     worldGroup.traverse((o) => {
-      if (o.geometry && !o.isSprite) o.geometry.dispose();
+      if (o.geometry && !o.isSprite && !o.geometry.userData.shared) o.geometry.dispose();
       const m = o.material;
       if (m && !m.shared && (!o.isSprite || m.userData.own)) { m.map?.dispose(); m.dispose(); }
     });
@@ -303,8 +317,12 @@ function buildWorld(def, stage = 0) {
   populateWalkers();
   alongRoads(['minor', 'major'], 32, 1.1, (x, y) => tallProps.push(place(lampMat, x, y, 1.2, 4.8)));
   alongRoads(['cycleway'], 55, 1.6, (x, y) => place(tulipMat, x, y, 1.8, 1.05));
+  alongRoads(['cycleway'], 130, 0.8, (x, y) => place(bikeSignMat, x, y, 0.55, 1.65));
+  alongRoads(['minor'], 160, 1.0, (x, y) => place(mailboxMat, x, y, 0.5, 1.0));
+  alongRoads(['minor', 'path'], 110, 2.6, (x, y) => { if (routeDist(x, y) > 3.5) place(catMats[Math.floor(rand() * catMats.length)], x, y, 0.5, 0.58, rand() < 0.5); });
+  parkCars();
   for (const b of map.buildings) {
-    if (!keep((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2) || b.i % 3 || crossed.has(b)) continue;
+    if (!keep((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2) || b.i % 3 === 2 || (b.i % 3 === 1 && b.i % 2) || crossed.has(b)) continue;
     const p = b.p;
     let best = null;
     for (let i = 0; i < p.length - 2; i += 2) {
@@ -316,8 +334,10 @@ function buildWorld(def, stage = 0) {
     for (const sgn of [1, -1]) {
       const mx = (p[i] + p[i + 2]) / 2 + dy * 0.9 * sgn, my = (p[i + 1] + p[i + 3]) / 2 - dx * 0.9 * sgn;
       if (!open(mx, my) || map.buildingAt(mx, my)) continue;
+      if (b.i % 3 === 1) { place(pumpkinMat, mx, my, 0.8, 0.7); break; } // autumn: pumpkins by the front door
       place(bikeOf(parkedColors[b.i % parkedColors.length]), mx - dx * 1.2, my - dy * 1.2, 1.8, 1.1, b.i % 2 === 0);
       place(binMats[b.i % binMats.length], mx + dx * 1.4, my + dy * 1.4, 0.8, 1.1);
+      if (b.i % 4 === 0) place(pumpkinMat, mx + dx * 2.5, my + dy * 2.5, 0.7, 0.6);
       break;
     }
   }
@@ -378,6 +398,26 @@ function buildWorld(def, stage = 0) {
     prev = d;
   }
 
+  // Pigeons pecking on the road (they flap off as riders come) and heaps of leaves to swoosh through
+  const clear = (d) => !obstacles.some((o) => Math.abs(o.d - d) < 9);
+  pigeons = []; leafPiles = [];
+  const flocks = [];
+  for (let d = 90; d < route.total - 40; d += 110 + rand() * 90) {
+    if (!clear(d)) continue;
+    const lane = Math.floor(rand() * 3) - 1;
+    flocks.push(d);
+    for (let k = 0, n = 3 + Math.floor(rand() * 3); k < n; k++) {
+      const pos = lanePos(d + (rand() - 0.5) * 3, lane * LANE + (rand() - 0.5) * 2.2);
+      const sprite = place(pigeonMats[0], pos.x, pos.y, 0.5, 0.42, rand() < 0.5);
+      pigeons.push({ sprite, x: pos.x, y: pos.y, h: 0, fly: -1, vx: 0, vz: 0, vy: 0, peck: rand() * 6.3 });
+    }
+  }
+  for (let d = 130; d < route.total - 40; d += 80 + rand() * 70) {
+    if (!clear(d) || flocks.some((f) => Math.abs(f - d) < 10)) continue;
+    const lane = Math.floor(rand() * 3) - 1, pos = lanePos(d, lane * LANE);
+    leafPiles.push({ d, lane, done: false, obj: place(leafPileMat, pos.x, pos.y, 1.5, 0.75) });
+  }
+
   const fin = checkpoints.at(-1), arch = new THREE.Group();
   for (const s of [-4.2, 4.2]) {
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 4.6, 0.35), toon({ color: '#ffffff' }));
@@ -434,6 +474,33 @@ function buildWorld(def, stage = 0) {
   arch.position.set(fin.x, 0, fin.y);
   arch.rotation.y = Math.PI / 2 - finishAngle();
   worldGroup.add(arch);
+}
+
+// Cars parked along the edges of quiet streets (never on the race road, never across a junction)
+function parkCars() {
+  let n = 0;
+  for (const r of map.roads) {
+    if ((r.cls !== 'minor' && r.cls !== 'service') || !inWorld((r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2)) continue;
+    for (let i = 0; i < r.p.length - 2 && n < 70; i += 2) {
+      const ax = r.p[i], ay = r.p[i + 1], dx = r.p[i + 2] - ax, dy = r.p[i + 3] - ay, len = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+      for (let d = 7 + rand() * 10; d < len - 7; d += 6 + rand() * 18) {
+        if (rand() < 0.45) continue;
+        const side = rand() < 0.5 ? 1 : -1, off = (r.hw - 1.05) * side;
+        const x = ax + (dx * d) / len - (dy / len) * off, y = ay + (dy * d) / len + (dx / len) * off;
+        if (!inWorld(x, y) || routeDist(x, y) < 6 || solid(x + Math.cos(a) * 2.2, y + Math.sin(a) * 2.2) || solid(x - Math.cos(a) * 2.2, y - Math.sin(a) * 2.2)) continue;
+        const car = new THREE.Group(), paint = carMats[Math.floor(rand() * carMats.length)];
+        const part = (geo, mat, px, py, pz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); car.add(m); };
+        part(carGeo.body, paint, 0, 0.62); part(carGeo.bodyHull, inkHull, 0, 0.62);
+        part(carGeo.cab, carGlass, -0.2, 1.28); part(carGeo.cabHull, inkHull, -0.2, 1.28); part(carGeo.roof, paint, -0.2, 1.6);
+        for (const wx of [-1.3, 1.3]) for (const wz of [-0.8, 0.8]) part(carGeo.wheel, carTyre, wx, 0.34, wz);
+        car.position.set(x, 0, y);
+        car.rotation.y = -a + (rand() < 0.5 ? Math.PI : 0);
+        worldGroup.add(car);
+        n++;
+        d += 4.5;
+      }
+    }
+  }
 }
 
 // Walk along each street and drop props beside it
@@ -516,7 +583,7 @@ const leaves = Array.from({ length: 170 }, () => {
   const s = new THREE.Sprite(leafMats[1][0]), size = 0.22 + rand() * 0.18;
   s.scale.set(size, size, 1);
   s.visible = false;
-  s.userData = { fall: 0.6 + rand() * 0.8, sway: 0.5 + rand() * 1.2, phase: rand() * 6.3, rest: rand() * 4 };
+  s.userData = { fall: 0.6 + rand() * 0.8, sway: 0.5 + rand() * 1.2, phase: rand() * 6.3, rest: rand() * 4, vx: 0, vy: 0, vz: 0 };
   scene.add(s);
   return s;
 });
@@ -538,11 +605,60 @@ function updateLeaves(dt, now) {
       p.set(tr.x + Math.cos(a) * r, tr.h * (0.45 + rand() * 0.4), tr.y + Math.sin(a) * r);
       s.material = leafMats[tr.k][Math.floor(rand() * 3)];
     }
-    p.y -= u.fall * dt;
-    p.x += (Math.sin(t * u.sway + u.phase) * 0.7 + 0.3) * dt; // a light breeze
-    p.z += Math.cos(t * u.sway * 0.8 + u.phase) * 0.5 * dt;
+    p.y += (u.vy - u.fall) * dt;
+    p.x += (Math.sin(t * u.sway + u.phase) * 0.7 + 0.3 + u.vx) * dt; // a light breeze
+    p.z += (Math.cos(t * u.sway * 0.8 + u.phase) * 0.5 + u.vz) * dt;
+    u.vy = Math.max(0, u.vy - 7 * dt); u.vx *= 1 - Math.min(1, 2 * dt); u.vz *= 1 - Math.min(1, 2 * dt);
     if (p.y <= 0.06) { p.y = 0.06; u.rest = 2 + rand() * 4; }
     s.visible = camera.position.distanceToSquared(p) > 9; // never a giant leaf right on the lens
+  }
+}
+
+// Pigeons take off when a rider comes close: up and away to the side, wings flapping
+function updatePigeons(dt, now) {
+  const riders = [player, ...racers.map((r) => r.p)];
+  for (const g of pigeons) {
+    const s = g.sprite;
+    if (g.fly < 0) {
+      s.position.y = Math.max(0, Math.sin(now / 260 + g.peck)) * 0.05; // pecking
+      if (state === 'menu' || !riders.some((r) => Math.hypot(r.x - g.x, r.y - g.y) < 9)) continue;
+      const away = Math.atan2(g.y - player.y, g.x - player.x) + (rand() - 0.5) * 1.6, sp = 3 + rand() * 2;
+      Object.assign(g, { fly: 0, vx: Math.cos(away) * sp, vz: Math.sin(away) * sp, vy: 2.2 + rand() * 1.2 });
+    }
+    g.fly += dt;
+    if (g.fly > 5) { s.visible = false; continue; }
+    g.x += g.vx * dt; g.y += g.vz * dt; g.h += g.vy * dt;
+    s.position.set(g.x, g.h, g.y);
+    s.material = pigeonMats[1 + (Math.floor(g.fly * 14) % 2)];
+    const w = Math.abs(s.scale.x);
+    s.scale.x = movesLeft(g.x, g.h, g.y, g.vx, g.vz) ? -w : w;
+  }
+}
+
+// Ride through a heap of leaves and it bursts into the air
+function updateLeafPiles() {
+  if (state !== 'race') return;
+  for (const pile of leafPiles) {
+    if (pile.done) continue;
+    const hit = [{ d: player.d, off: player.off }, ...racers].some((r) => Math.abs(r.d - pile.d) < 0.9 && Math.abs(r.off - pile.lane * LANE) < 1.1);
+    if (!hit) continue;
+    pile.done = true;
+    pile.obj.visible = false;
+    burstLeaves(pile.obj.position.x, pile.obj.position.z, 26);
+  }
+}
+
+// Throw up to n leaves (those lying around or waiting to fall) into the air at x, y
+function burstLeaves(x, y, n) {
+  for (const s of leaves) {
+    const u = s.userData;
+    if (n <= 0) break;
+    if (u.rest <= 0 && s.position.y > 0.5) continue; // already falling
+    const a = rand() * 6.3, sp = 1 + rand() * 2.5;
+    s.position.set(x + Math.cos(a) * 0.4, 0.3, y + Math.sin(a) * 0.4);
+    s.material = leafMats[1 + Math.floor(rand() * 4)][Math.floor(rand() * 3)];
+    Object.assign(u, { rest: 0, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 4 + rand() * 3 });
+    n--;
   }
 }
 
@@ -554,7 +670,7 @@ function updateDucks(dt, now) {
       const a = f.a - lag, x = f.x + Math.cos(a) * f.r, y = f.y + Math.sin(a) * f.r;
       o.position.set(x, 0.05 + Math.abs(Math.sin(now / 300 + k)) * 0.04, y);
       const vx = -Math.sin(a) * f.w, vz = Math.cos(a) * f.w, w = Math.abs(o.scale.x);
-      o.scale.x = vx * camRight.x + vz * camRight.z < 0 ? -w : w; // drawn facing right
+      o.scale.x = movesLeft(x, 0.3, y, vx, vz) ? -w : w; // drawn facing right
     };
     swim(f.mom, 0, 0);
     f.kids.forEach((k, i) => swim(k, (0.55 + i * 0.4) / Math.max(1, f.r), i + 1));
@@ -657,7 +773,14 @@ walkerViews = await Promise.all([1, 2, 3, 4].map((i) => viewSet(`walker${i}`)));
 populateWalkers();
 
 // Pick the drawing that matches where the camera sees the character from
-const camRight = new THREE.Vector3();
+const camRight = new THREE.Vector3(), camFwd = new THREE.Vector3();
+// Does something at (x, y, z) heading (hx, hz) move leftwards on screen? Worked out in perspective: walking
+// toward or away from the camera off to one side moves you sideways on screen, not along the camera's right
+function movesLeft(x, y, z, hx, hz) {
+  const rx = x - camera.position.x, ry = y - camera.position.y, rz = z - camera.position.z;
+  const side = rx * camRight.x + rz * camRight.z, depth = rx * camFwd.x + ry * camFwd.y + rz * camFwd.z;
+  return (hx * camRight.x + hz * camRight.z) * depth - side * (hx * camFwd.x + hz * camFwd.z) < 0;
+}
 function faceCamera(p) {
   const views = p.riding ? p.ride : p.walk;
   const tx = camera.position.x - p.x, tz = camera.position.z - p.y, tl = Math.hypot(tx, tz) || 1;
@@ -667,7 +790,7 @@ function faceCamera(p) {
   if (p.sprite.material !== mat) p.sprite.material = mat;
   const H = p.h * COMIC_SCALE * (p.riding ? 1.08 : 1);
   const img = mat.map.image, w = (H * img.width) / img.height;
-  const facingLeft = mat === views.side && fx * camRight.x + fz * camRight.z < 0;
+  const facingLeft = mat === views.side && movesLeft(p.x, H / 2, p.y, fx, fz);
   p.sprite.scale.set(facingLeft ? -w : w, H, 1);
   p.shadow.scale.set(p.riding ? 2.2 : H * 0.6, p.riding ? 0.9 : H * 0.28, 1);
 }
@@ -1194,6 +1317,7 @@ function updateCamera(dt, now) {
   updateGround(camLook.x, camLook.z);
   clearLineOfSight();
   camRight.setFromMatrixColumn(camera.matrixWorld, 0);
+  camFwd.setFromMatrixColumn(camera.matrixWorld, 2).negate();
   const t = (now / 40000) % 1; // the plane glides over town every 40 seconds
   plane.position.set(-900 + t * 1800, 170 - t * 60, -300 + t * 120);
 }
@@ -1258,6 +1382,8 @@ function frame(now) {
   updateLeaves(dt, now);
   updateDucks(dt, now);
   updateWalkers(dt, now);
+  updatePigeons(dt, now);
+  updateLeafPiles();
   updateConfetti(dt, now);
   for (const p of people) {
     faceCamera(p);

@@ -17,7 +17,7 @@ Pick a family member and race two computer riders to one of six real places: Net
 
 Points: ⭐ stars (high ones only in a jump), jumps, passing riders, and bonking them with 🎾 tennis balls (they throw back). ⚡ and 🎾 are first come, first served: the rivals grab them too, and they bump into cones, so races stay close. Every trick grows a combo (up to ×5) that a crash resets; the finish adds a place and time bonus. Each trip keeps its high score, and ends with a podium ceremony (gold, silver, bronze, confetti) in front of a comic drawing of the destination.
 
-Autumn: tree-lined routes with leaves falling from the trees and lying underneath, duck families on little ponds, neighbours walking their dogs on the pavements (the dogs bark as you pass), benches and bushes.
+Autumn: tree-lined routes with leaves falling from the trees and lying everywhere, heaps of leaves that burst when you ride through, pigeons that flap off as you come, duck families on little ponds, neighbours walking their dogs on the pavements (the dogs bark as you pass), parked cars, pumpkins on doorsteps, cats, letterboxes, blue bike-path signs and bikes painted on the bike paths, benches and bushes.
 
 ## Routes
 Add or change destinations and their starts (`from`) in `DESTINATIONS` in `tools/build-map.mjs`, then run `npm run build-map`.

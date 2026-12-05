@@ -366,3 +366,68 @@ export const bushSprite = (dark, light) => sprite(192, 128, (g) => {
   for (const [x, y, r] of blobs) blob(g, x, y, r - 3, dark);
   for (const [x, y, r] of blobs) blob(g, x - r * 0.3, y - r * 0.3, r * 0.35, light);
 });
+
+// ---------- more street life ----------
+export const pumpkinSprite = () => sprite(128, 112, (g) => {
+  g.lineWidth = 6; g.strokeStyle = INK;
+  for (const [x, w] of [[40, 30], [88, 30], [64, 34]]) { g.fillStyle = '#f07a1e'; g.beginPath(); g.ellipse(x, 70, w, 36, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }
+  g.strokeStyle = 'rgba(43,33,24,0.45)'; g.lineWidth = 3; ink(g, 64, 40, 64, 102, 2);
+  g.fillStyle = '#5a7a2a'; g.strokeStyle = INK; g.lineWidth = 5; g.fillRect(58, 22, 12, 18); g.strokeRect(58, 22, 12, 18);
+  blob(g, 46, 56, 7, '#ffb060');
+});
+
+// The round blue Dutch "bike path" sign on a pole
+export const bikeSignSprite = () => sprite(96, 288, (g) => {
+  g.lineWidth = 6; g.strokeStyle = INK;
+  g.fillStyle = '#9aa3aa'; g.fillRect(43, 80, 10, 204); g.strokeRect(43, 80, 10, 204);
+  blob(g, 48, 50, 42, '#2f6fd6'); g.beginPath(); g.arc(48, 50, 42, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = '#ffffff'; g.lineWidth = 4;
+  for (const x of [30, 66]) { g.beginPath(); g.arc(x, 60, 11, 0, Math.PI * 2); g.stroke(); }
+  g.beginPath(); g.moveTo(30, 60); g.lineTo(44, 60); g.lineTo(58, 44); g.lineTo(38, 44); g.lineTo(30, 60); g.moveTo(44, 60); g.lineTo(36, 36); g.moveTo(58, 44); g.lineTo(66, 60); g.moveTo(58, 44); g.lineTo(60, 34); g.stroke();
+});
+
+// A red letterbox on a post
+export const mailboxSprite = () => sprite(96, 192, (g) => {
+  g.lineWidth = 6; g.strokeStyle = INK;
+  g.fillStyle = '#5a5f66'; g.fillRect(40, 100, 16, 88); g.strokeRect(40, 100, 16, 88);
+  g.fillStyle = '#e8453c'; g.beginPath(); g.roundRect(10, 14, 76, 92, 14); g.fill(); g.stroke();
+  g.fillStyle = INK; g.fillRect(26, 40, 44, 8);
+  g.fillStyle = '#ff8a7a'; g.fillRect(16, 22, 10, 50);
+});
+
+// A cat sitting and watching the race, drawn facing right
+export const catSprite = (fur) => sprite(96, 112, (g) => {
+  g.lineWidth = 5; g.strokeStyle = INK; g.fillStyle = fur;
+  g.beginPath(); g.moveTo(22, 104); g.quadraticCurveTo(4, 96, 10, 70); g.stroke(); // tail
+  g.beginPath(); g.ellipse(42, 78, 26, 28, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(48, 30); g.lineTo(52, 8); g.lineTo(62, 24); g.lineTo(74, 10); g.lineTo(76, 32); g.closePath(); g.fill(); g.stroke(); // ears
+  g.beginPath(); g.arc(62, 40, 20, 0, Math.PI * 2); g.fill(); g.stroke();
+  blob(g, 58, 38, 3.5, INK); blob(g, 72, 38, 3.5, INK);
+  g.lineWidth = 2; ink(g, 76, 46, 92, 44, 0); ink(g, 76, 49, 92, 52, 0);
+});
+
+// A pigeon, drawn facing right: 0 standing, 1 wings up, 2 wings down
+export const pigeonSprite = (pose) => sprite(96, 80, (g) => {
+  g.lineWidth = 4; g.strokeStyle = INK;
+  if (pose === 1) { g.fillStyle = '#8a929c'; g.beginPath(); g.moveTo(40, 44); g.lineTo(20, 4); g.lineTo(58, 40); g.closePath(); g.fill(); g.stroke(); }
+  g.fillStyle = '#9aa3ad'; g.beginPath(); g.ellipse(44, 50, 26, 15, -0.15, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(20, 52); g.lineTo(4, 58); g.lineTo(20, 60); g.fill(); g.stroke(); // tail
+  g.fillStyle = '#6f8a8a'; g.beginPath(); g.arc(70, 34, 11, 0, Math.PI * 2); g.fill(); g.stroke(); // head
+  g.fillStyle = '#e0a040'; g.beginPath(); g.moveTo(80, 33); g.lineTo(90, 36); g.lineTo(80, 39); g.closePath(); g.fill();
+  blob(g, 73, 31, 2.5, INK);
+  if (pose === 2) { g.fillStyle = '#8a929c'; g.beginPath(); g.moveTo(40, 50); g.lineTo(22, 78); g.lineTo(58, 52); g.closePath(); g.fill(); g.stroke(); }
+  if (!pose) { g.strokeStyle = '#d06a5a'; g.lineWidth = 3; ink(g, 42, 64, 40, 78, 0); ink(g, 50, 64, 52, 78, 0); }
+});
+
+// A heap of autumn leaves to ride through
+export const leafPileSprite = () => sprite(192, 96, (g) => {
+  g.lineWidth = 6; g.strokeStyle = INK; g.fillStyle = '#c9682a';
+  g.beginPath(); g.moveTo(6, 92); g.quadraticCurveTo(30, 20, 96, 18); g.quadraticCurveTo(162, 20, 186, 92); g.closePath(); g.fill(); g.stroke();
+  const colors = ['#d9822b', '#c9442a', '#e0b12e', '#b8652a'];
+  for (let i = 0; i < 40; i++) {
+    const x = 24 + rand() * 144, y = 34 + rand() * 54;
+    if (Math.abs(x - 96) > (y - 14) * 1.25) continue;
+    g.fillStyle = colors[i % 4]; g.beginPath(); g.ellipse(x, y, 9, 5, rand() * 3, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 2; g.stroke();
+  }
+});

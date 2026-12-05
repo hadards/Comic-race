@@ -110,6 +110,42 @@ const asphalt = (base) => patternTile('asphalt' + base, 64, (g, n, rnd) => {
   }
 });
 
+// Walk along a road polyline and call fn(x, y, angle) every `every` meters, starting `first` meters in
+function along(p, every, first, fn) {
+  let next = first, at = 0;
+  for (let i = 0; i < p.length - 2; i += 2) {
+    const dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], len = Math.hypot(dx, dy);
+    for (; next < at + len; next += every) { const t = (next - at) / len; fn(p[i] + dx * t, p[i + 1] + dy * t, Math.atan2(dy, dx)); }
+    at += len;
+  }
+}
+// A painted white bicycle, as on Dutch bike paths (in meters, pointing along +x)
+function paintedBike(ctx, x, y, a) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+  ctx.strokeStyle = 'rgba(255,255,255,0.88)'; ctx.lineWidth = 0.12;
+  for (const wx of [-0.55, 0.55]) { ctx.beginPath(); ctx.arc(wx, 0, 0.36, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(-0.55, 0); ctx.lineTo(-0.15, 0); ctx.lineTo(0.3, -0.38); ctx.lineTo(-0.3, -0.38); ctx.lineTo(-0.55, 0);
+  ctx.moveTo(-0.15, 0); ctx.lineTo(-0.35, -0.5); ctx.moveTo(0.3, -0.38); ctx.lineTo(0.55, 0); ctx.moveTo(0.3, -0.38); ctx.lineTo(0.38, -0.6);
+  ctx.stroke();
+  ctx.restore();
+}
+// Close-up street details: bikes painted on the bike paths, and fallen autumn leaves (not on the water)
+function streetDetails(ctx, map, roads, gx, gy) {
+  for (const r of roads) {
+    if (r.cls === 'cycleway') along(r.p, 32, 12, (x, y, a) => paintedBike(ctx, x, y, a));
+  }
+  let seed = ((gx * 73856093) ^ (gy * 19349663)) & 0x7fffffff || 1;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const colors = ['#d9822b', '#c9442a', '#e0b12e', '#b8652a', '#8a5a2a'];
+  for (let i = 0; i < 900; i++) {
+    const k = Math.floor(rnd() * colors.length);
+    const x = gx * CHUNK_M + rnd() * CHUNK_M, y = gy * CHUNK_M + rnd() * CHUNK_M, a = rnd() * 6.3, s = 0.12 + rnd() * 0.12;
+    if (map.surfaceAt(x, y).kind === 'water') continue;
+    ctx.fillStyle = colors[k];
+    ctx.beginPath(); ctx.ellipse(x, y, s, s * 0.55, a, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
 // Draws one 128 m tile in meters. Options: route (path to draw), ppm (pixels per meter),
 // buildings/trees (false for a ground-only tile, as the 3D view uses), detail (surface patterns)
 export function drawChunk(ctx, map, gx, gy, opts = {}) {
@@ -194,6 +230,7 @@ export function drawChunk(ctx, map, gx, gy, opts = {}) {
   };
   drawRoads(ordered.filter((r) => !r.bridge));
   drawRoads(ordered.filter((r) => r.bridge));
+  if (detail) streetDetails(ctx, map, ordered, gx, gy);
 
   // Buildings with a small offset shadow for a comic pop
   for (const b of buildings ? f.building : []) {
