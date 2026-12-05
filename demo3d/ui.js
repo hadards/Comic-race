@@ -111,7 +111,7 @@ export function createUI(family, assetUrl) {
   style.textContent = CSS;
   document.head.appendChild(style);
 
-  const status = el('<div id="status" class="ui">Loading Eindhoven…</div>');
+  const status = el('<div id="status" class="ui">Loading Race Me…</div>');
   // Show crashes on screen instead of an endless loading message (handy on phones without a console)
   const oops = (msg) => { status.hidden = false; status.style.fontSize = '20px'; status.textContent = `Oops: ${msg}`; };
   addEventListener('error', (e) => oops(e.message));
@@ -132,7 +132,7 @@ export function createUI(family, assetUrl) {
       <div class="modes"><button class="btn" type="button" id="fin-again">↻ Race again</button><button class="btn alt" type="button" id="fin-menu">Menu</button></div>
     </div></div>`);
   const start = el(`<div id="start" class="ui" hidden><div class="card">
-      <h1 class="title">EINDHOVEN</h1><div class="sub">A family comic bike race on the real streets of Eindhoven</div>
+      <h1 class="title">RACE ME</h1><div class="sub">A family comic bike race on the real streets of Eindhoven</div>
       <div class="who">Who are you playing?</div><div class="pick" id="pick"></div>
       <div class="routes-title">🚲 Race to…</div><div class="routes" id="routes"></div>
     </div></div>`);

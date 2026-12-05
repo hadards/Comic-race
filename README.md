@@ -1,4 +1,4 @@
-# Comic Race 🚲
+# Race Me 🚲
 
 A comic bike race on the real streets of Eindhoven, starring the family from the comics.
 Plain JavaScript and [three.js](https://threejs.org), no build step. Map data © OpenStreetMap contributors (ODbL).
